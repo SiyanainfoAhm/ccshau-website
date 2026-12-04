@@ -62,12 +62,17 @@ export default async function HomePage() {
     getHomepageContent(),
   ]);
 
-  const tickerHeadlines = tickerNews.map((item) => ({
-    titleEn: item.titleEn,
-    titleHi: item.titleHi ?? item.titleEn,
-    href: `/news/${item.slug}`,
-    isNew: true,
-  }));
+  // Same rule as the News card: link straight to the first attachment when present,
+  // otherwise fall back to the news detail page.
+  const tickerHeadlines = tickerNews.map((item) => {
+    const attachmentUrl = item.attachmentPaths[0]?.url ?? null;
+    return {
+      titleEn: item.titleEn,
+      titleHi: item.titleHi ?? item.titleEn,
+      href: attachmentUrl ?? `/news/${item.slug}`,
+      isNew: true,
+    };
+  });
 
   const notificationNews = news
     .filter((item) => item.category !== "recruitment")
