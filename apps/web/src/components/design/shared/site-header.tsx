@@ -12,6 +12,7 @@ import { PgStudiesNavigation } from "@/components/design/shared/pg-studies-navig
 import { MainNavigation } from "@/components/design/shared/main-navigation";
 import { useLanguage } from "@/components/design/shared/language-context";
 import { usePublicSiteChrome } from "@/components/site/public-site-context";
+import { ERP_LOGIN } from "@/lib/design/erp-login";
 import { SELECTED_LAYOUT } from "@/lib/design/selected-layout";
 import type { PublicCollegePage, PublicNavItem, PublicPgStudiesHub } from "@/lib/data/public-types";
 import type { PublicMicrositeHeader } from "@/lib/pages/microsite-header";
@@ -103,6 +104,7 @@ export function SiteHeader({
   const isLight = variant === "ministry" || variant === "heritage";
   const isHeritage = variant === "heritage";
   const isMinistry = variant === "ministry";
+  const loginLinkClassName = `hidden sm:inline ${isHeritage ? "text-[#9e4a5a] hover:underline" : isMinistry ? "text-[#0c3b6e] hover:underline" : isLight ? "text-emerald-700 hover:underline" : "text-amber-200 hover:text-white"}`;
 
   const logoHref =
     isCollegeContext || isPgStudiesContext ? "/" : homeHref;
@@ -232,10 +234,20 @@ export function SiteHeader({
             </Link>
             <Link
               href="/faculty-login"
-              className={`hidden sm:inline ${isHeritage ? "text-[#9e4a5a] hover:underline" : isMinistry ? "text-[#0c3b6e] hover:underline" : isLight ? "text-emerald-700 hover:underline" : "text-amber-200 hover:text-white"}`}
+              className={loginLinkClassName}
             >
               {t("Faculty Login", "संकाय लॉगिन")}
             </Link>
+            {pathname === SELECTED_LAYOUT.homePath && (
+              <a
+                href={ERP_LOGIN.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={loginLinkClassName}
+              >
+                {t(ERP_LOGIN.labelEn, ERP_LOGIN.labelHi)}
+              </a>
+            )}
           </div>
         </div>
       </div>
