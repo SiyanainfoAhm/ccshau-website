@@ -346,7 +346,7 @@ export function QuickLinksStrip({
   const linkItems =
     linksProp ??
     chrome?.quickLinks ??
-    quickLinks.map((label) => ({ labelEn: label, labelHi: null, href: "#" }));
+    quickLinks;
 
   if (variant === "ministry") {
     return (

@@ -1,3 +1,5 @@
+import type { PublicQuickLink } from "@/lib/data/public-types";
+import { ERP_LOGIN } from "@/lib/design/erp-login";
 import { legacyColleges, legacyDignitaries, legacyFlagships } from "@/lib/legacy/homepage-content";
 
 export const university = {
@@ -195,10 +197,10 @@ export const colleges = legacyColleges.map(({ nameEn, nameHi, color }) => ({
   color,
 }));
 
-export const quickLinks = [
+export const quickLinks: PublicQuickLink[] = [
   "Self Service Portal for Students",
   "Online Admission",
-  "e-Governance",
+  ERP_LOGIN,
   "Online Fee Submission",
   "Student Corner",
   "e-Tendering",
@@ -208,7 +210,9 @@ export const quickLinks = [
   "Campus School",
   "Farmers' Portal",
   "ARIIA",
-];
+].map((item) =>
+  typeof item === "string" ? { labelEn: item, labelHi: null, href: "#" } : item,
+);
 
 export const tenders = [
   { id: 1, title: "Auction Notice — RDS Seed Farm", dept: "RDS Seed Farm", date: "2026-06-18", status: "Open" },

@@ -195,14 +195,6 @@ function mockHeaderNav(): PublicNavItem[] {
   }));
 }
 
-function mockQuickLinkItems(): PublicQuickLink[] {
-  return mockQuickLinks.map((label) => ({
-    labelEn: label,
-    labelHi: null,
-    href: "#",
-  }));
-}
-
 export async function getActiveBannersUncached(): Promise<PublicHeroSlide[]> {
   const admin = createAdminClient();
   if (!admin) return [];
@@ -612,7 +604,7 @@ async function listPublishedPagesForPathMap(
 
 async function getMenuLinks(location: "header" | "footer" | "quick_links" | "important_links"): Promise<PublicQuickLink[]> {
   const admin = createAdminClient();
-  if (!admin) return mockQuickLinkItems();
+  if (!admin) return mockQuickLinks;
 
   const { data: menu } = await admin
     .from(Tables.menus)
@@ -621,7 +613,7 @@ async function getMenuLinks(location: "header" | "footer" | "quick_links" | "imp
     .eq("is_active", true)
     .maybeSingle();
 
-  if (!menu) return location === "header" || location === "important_links" ? [] : mockQuickLinkItems();
+  if (!menu) return location === "header" || location === "important_links" ? [] : mockQuickLinks;
 
   const [{ data: items }, pages] = await Promise.all([
     admin
@@ -633,7 +625,7 @@ async function getMenuLinks(location: "header" | "footer" | "quick_links" | "imp
     listPublishedPagesForPathMap(admin),
   ]);
 
-  if (!items?.length) return location === "header" || location === "important_links" ? [] : mockQuickLinkItems();
+  if (!items?.length) return location === "header" || location === "important_links" ? [] : mockQuickLinks;
 
   const pageById = loadPublishedPageById(pages);
 
@@ -654,9 +646,9 @@ async function loadPublicSiteChrome(): Promise<PublicSiteChrome> {
   if (!admin) {
     return {
       headerNav: mockHeaderNav(),
-      quickLinks: mockQuickLinkItems(),
-      footerLinks: mockQuickLinkItems(),
-      importantLinks: mockQuickLinkItems(),
+      quickLinks: mockQuickLinks,
+      footerLinks: mockQuickLinks,
+      importantLinks: mockQuickLinks,
       socialLinks: [],
       header: resolveHeaderBranding({
         header_tagline_en: null,

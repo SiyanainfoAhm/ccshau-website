@@ -196,7 +196,7 @@ export function SiteFooter({
     quickLinksProp ??
     chrome?.quickLinks ??
     chrome?.footerLinks ??
-    quickLinks.map((label) => ({ labelEn: label, labelHi: null, href: "#" }));
+    quickLinks;
   const footerLinks = allQuickLinks.slice(0, FOOTER_QUICK_LINKS_LIMIT);
   const importantLinks = chrome?.importantLinks ?? [];
   const hasMoreQuickLinks = allQuickLinks.length > FOOTER_QUICK_LINKS_LIMIT;
