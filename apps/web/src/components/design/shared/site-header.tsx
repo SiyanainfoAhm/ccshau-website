@@ -242,7 +242,7 @@ export function SiteHeader({
                 href={SELECTED_LAYOUT.routes.quickLinks}
                 className={utilityLinkClassName}
               >
-                {t("Quick Link", "त्वरित लिंक")}
+                {t("Quick Links", "त्वरित लिंक")}
               </Link>
             )}
           </div>
