@@ -42,6 +42,28 @@ export function ResetPasswordForm({ captcha }: { captcha: CaptchaClientConfig })
           return;
         }
 
+        // Our own emailed link: /admin/reset-password?token_hash=...&type=recovery
+        const tokenHash = searchParams.get("token_hash");
+        if (tokenHash && searchParams.get("type") === "recovery") {
+          const { error: verifyError } = await supabase.auth.verifyOtp({
+            token_hash: tokenHash,
+            type: "recovery",
+          });
+          if (verifyError) {
+            if (!cancelled) {
+              setError(
+                "Reset link is invalid or expired. Request a new password reset email.",
+              );
+              setSessionState("invalid");
+            }
+            return;
+          }
+          window.history.replaceState(null, "", "/admin/reset-password");
+          document.cookie = "ccshau_recovery=1; Path=/; Max-Age=3600; SameSite=Lax";
+          if (!cancelled) setSessionState("ready");
+          return;
+        }
+
         const accessToken = hashParams.get("access_token");
         const refreshToken = hashParams.get("refresh_token");
         const type = hashParams.get("type");
