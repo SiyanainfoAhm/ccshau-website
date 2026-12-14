@@ -5,7 +5,8 @@ export type EmailTemplate =
   | "login_lockout"
   | "feedback_received"
   | "password_reset"
-  | "test_email";
+  | "test_email"
+  | "database_backup";
 
 export async function sendPowerAutomateEmail(
   templateType: EmailTemplate,
@@ -76,6 +77,58 @@ export async function sendPowerAutomateTestEmail(triggeredByEmail: string): Prom
       ok: false,
       message: error instanceof Error ? error.message : "Could not reach Power Automate URL.",
     };
+  }
+}
+
+/**
+ * "Database backup ready" email. Unlike the other helpers it reports the outcome,
+ * so the backup run can record whether the email went out.
+ */
+export async function sendDatabaseBackupEmail(params: {
+  to: string[];
+  cc: string[];
+  subject: string;
+  htmlBody: string;
+  textBody: string;
+  downloadUrl: string;
+  expiresAt: string;
+}): Promise<{ sent: boolean; message: string }> {
+  if (params.to.length === 0) return { sent: false, message: "no To address set" };
+  if (!(await isEmailEnabled())) {
+    return { sent: false, message: "email is turned off in Admin → Settings" };
+  }
+  const config = getPowerAutomateConfig();
+  if (!config.emailUrl) return { sent: false, message: "POWER_AUTOMATE_EMAIL_URL is not configured" };
+
+  try {
+    const res = await fetch(config.emailUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(config.webhookSecret ? { "x-webhook-secret": config.webhookSecret } : {}),
+      },
+      body: JSON.stringify({
+        templateType: "database_backup",
+        timestamp: new Date().toISOString(),
+        // Outlook accepts several addresses separated by ";"
+        to: params.to.join(";"),
+        cc: params.cc.join(";"),
+        subject: params.subject,
+        message: params.htmlBody,
+        body: params.htmlBody,
+        htmlBody: params.htmlBody,
+        textBody: params.textBody,
+        link: params.downloadUrl,
+        url: params.downloadUrl,
+        downloadUrl: params.downloadUrl,
+        expiresAt: params.expiresAt,
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) return { sent: false, message: `Power Automate returned HTTP ${res.status}` };
+    return { sent: true, message: "sent" };
+  } catch (error) {
+    return { sent: false, message: error instanceof Error ? error.message : "could not reach Power Automate" };
   }
 }
 

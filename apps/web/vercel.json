@@ -2,5 +2,11 @@
   "framework": "nextjs",
   "installCommand": "cd ../.. && npm install --include=optional",
   "buildCommand": "npm run build",
-  "regions": ["bom1"]
+  "regions": ["bom1"],
+  "crons": [
+    {
+      "path": "/api/cron/database-backup",
+      "schedule": "30 * * * *"
+    }
+  ]
 }

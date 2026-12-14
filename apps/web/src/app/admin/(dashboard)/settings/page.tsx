@@ -93,6 +93,15 @@ export default async function AdminSettingsPage() {
               <p className="mt-1 text-sm text-slate-500">CMS accounts and RBAC assignments</p>
             </Link>
             <Link
+              href="/admin/settings/database-backup"
+              className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm hover:border-emerald-300"
+            >
+              <p className="font-semibold text-slate-900">Database backup</p>
+              <p className="mt-1 text-sm text-slate-500">
+                Backup schedule and backup files (Azure)
+              </p>
+            </Link>
+            <Link
               href="/admin/audit"
               className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm hover:border-emerald-300"
             >
