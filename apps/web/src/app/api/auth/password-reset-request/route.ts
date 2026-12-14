@@ -119,11 +119,16 @@ export async function POST(request: Request) {
       options: { redirectTo },
     });
 
-    if (!error && linkData?.properties?.action_link) {
+    const hashedToken = linkData?.properties?.hashed_token;
+    if (!error && hashedToken) {
+      // Link straight to our own page (not Supabase's /verify URL): it does not depend on
+      // the Supabase redirect allow-list, and mail scanners (Outlook Safe Links) that
+      // prefetch the link do not consume the one-time token — the page verifies it.
+      const resetLink = `${redirectTo}?token_hash=${encodeURIComponent(hashedToken)}&type=recovery`;
       await sendPasswordResetEmail({
         toEmail: profile.email,
         toName: profile.display_name,
-        resetLink: linkData.properties.action_link,
+        resetLink,
         ipAddress: ip === "unknown" ? null : ip,
       });
 
