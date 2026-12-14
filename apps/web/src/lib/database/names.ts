@@ -84,6 +84,8 @@ export const Tables = {
   pageStudentCornerItems: ccshauTable("page_student_corner_items"),
   pageSidebarItems: ccshauTable("page_sidebar_items"),
   pgSeminarRegistrations: ccshauTable("pg_seminar_registrations"),
+  dbBackupSettings: ccshauTable("db_backup_settings"),
+  dbBackupRuns: ccshauTable("db_backup_runs"),
 } as const;
 
 export const Functions = {
@@ -96,4 +98,6 @@ export const Functions = {
   incrementDownloadCount: ccshauFunction("increment_download_count"),
   generateTicketNumber: ccshauFunction("generate_ticket_number"),
   isSuperAdmin: ccshauFunction("is_super_admin"),
+  backupSchemaScript: ccshauFunction("backup_schema_script"),
+  backupTableData: ccshauFunction("backup_table_data"),
 } as const;

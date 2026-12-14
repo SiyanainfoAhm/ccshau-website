@@ -5,7 +5,7 @@ import {
   StorageSharedKeyCredential,
 } from "@azure/storage-blob";
 
-function getBlobServiceClient(): BlobServiceClient {
+export function getBlobServiceClient(): BlobServiceClient {
   const connectionString = process.env.AZURE_STORAGE_CONNECTION_STRING?.trim();
   if (connectionString) {
     return BlobServiceClient.fromConnectionString(connectionString);
