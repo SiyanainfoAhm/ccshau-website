@@ -7,14 +7,23 @@ import { STORAGE_BUCKETS } from "@/lib/storage/config";
 
 /**
  * Backups live in the site's Azure container (NEXT_PUBLIC_AZURE_STORAGE_CONTAINER),
- * in their own folder. That container allows anonymous reads of a blob whose exact
- * URL is known, so every backup file name ends in a random 128-bit token (see
+ * in their own folder, unless AZURE_BACKUP_CONTAINER names another (private)
+ * container. The site container allows anonymous reads of a blob whose exact URL
+ * is known, so every backup file name ends in a random 128-bit token (see
  * backupBlobPath) and the URL cannot be guessed. Blob listing is not anonymous.
  */
 export const BACKUP_FOLDER = "db-backups";
 
+/** How long the link in the backup email works. */
+export const BACKUP_EMAIL_LINK_DAYS = 30;
+
 export function getBackupContainerName(): string {
-  return STORAGE_BUCKETS.public;
+  return process.env.AZURE_BACKUP_CONTAINER?.trim() || STORAGE_BUCKETS.public;
+}
+
+/** True when backups go to their own container (expected to be private). */
+export function usesSeparateBackupContainer(): boolean {
+  return Boolean(process.env.AZURE_BACKUP_CONTAINER?.trim());
 }
 
 export function getBackupStorageAccountName(): string | null {
@@ -99,21 +108,35 @@ export async function pruneOldBackups(keepLast: number): Promise<string[]> {
 }
 
 /**
- * Download link for one backup file: a 15-minute read-only SAS link when the
- * connection uses an account key, otherwise the blob URL itself.
+ * Read-only SAS link for one backup file that stops working at `expiresOn`.
+ * Needs an account key (AccountKey= in the connection string); without one the
+ * plain blob URL is returned.
+ *
+ * The expiry is only enforced when the container is private. In the public site
+ * container the same URL without its "?sv=…" part keeps working while the file
+ * exists: there the file is removed by "keep last N", not by the link expiry.
  */
-export async function createBackupDownloadUrl(path: string, minutes = 15): Promise<string> {
+export async function createBackupLink(
+  path: string,
+  expiresOn: Date,
+  options: { checkExists?: boolean } = {},
+): Promise<string> {
   if (!BACKUP_BLOB_PATTERN.test(path)) throw new Error("Not a backup file.");
   const blob = backupContainer().getBlobClient(path);
-  if (!(await blob.exists())) throw new Error("Backup file not found.");
+  if (options.checkExists !== false && !(await blob.exists())) throw new Error("Backup file not found.");
   try {
     return await blob.generateSasUrl({
       permissions: BlobSASPermissions.parse("r"),
       startsOn: new Date(Date.now() - 5 * 60 * 1000),
-      expiresOn: new Date(Date.now() + minutes * 60 * 1000),
+      expiresOn,
       contentDisposition: `attachment; filename="${path.split("/").pop()}"`,
     });
   } catch {
     return blob.url;
   }
+}
+
+/** Short download link for the admin page (default 15 minutes). */
+export async function createBackupDownloadUrl(path: string, minutes = 15): Promise<string> {
+  return createBackupLink(path, new Date(Date.now() + minutes * 60 * 1000));
 }

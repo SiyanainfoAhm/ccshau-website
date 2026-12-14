@@ -10,13 +10,25 @@ container (`NEXT_PUBLIC_AZURE_STORAGE_CONTAINER`, today `ccshaucontainer` in acc
 > URL cannot be guessed. The token is hidden in the admin screen. **Never share a backup's URL**, because it
 > contains the whole database. To make backups fully private later, point `getBackupContainerName()` in
 > `apps/web/src/lib/backup/azure-store.ts` at a private container.
+>
+> **The 30-day link expiry is only enforced in a private container.** In `ccshaucontainer` an expired link
+> is refused (HTTP 403), but the same URL without its `?sv=…` part still works while the file exists. There
+> the file is removed by "keep last N" instead. For a real expiry, set `AZURE_BACKUP_CONTAINER` to a private
+> container in Vercel, for example `ccshau-db-backups`, which already exists in account `ccshau`. No code
+> change is needed.
 
 A **super admin** manages it in **Admin → Settings → Database backup**:
 
 * schedule (on/off, every N days, hour in IST) and how many backups to keep
 * **Run backup now**
 * the list of backup files with a **Download** button (a 15-minute read-only link)
+* **Email after each backup**: To and CC addresses
 * recent run history
+
+After every **successful** backup, an email goes to the To/CC addresses with the backup details and a
+**download link valid for 30 days**. It is sent through the existing Power Automate email flow
+(`POWER_AUTOMATE_EMAIL_URL`, the same flow as password reset emails). Leave **To** empty to send no email. If
+the email fails, the backup still counts as successful, and the run message says "Email NOT sent: …".
 
 ## What the script contains
 
@@ -99,8 +111,17 @@ Editor. Until the retention migration is applied, the "keep last" field is disab
 | `AZURE_STORAGE_CONNECTION_STRING` | Secret | already set; used by uploads and backups (must contain `AccountKey=`) |
 | `NEXT_PUBLIC_AZURE_STORAGE_CONTAINER` | Plain | already set (`ccshaucontainer`); backups go to its `db-backups/` folder |
 | `CRON_SECRET` | Sensitive | **new**: a long random string; Vercel sends it to the cron route automatically |
+| `POWER_AUTOMATE_EMAIL_URL` | Secret | already set; the backup email uses the same flow as password reset |
+| `AZURE_BACKUP_CONTAINER` | optional | a private container for backups, so the 30-day link really expires |
 
-Redeploy after adding `CRON_SECRET`. The cron (`0 * * * *`, hourly) is defined in `apps/web/vercel.json`. After the
+#### Power Automate email flow: map CC once
+The backup email sends the same fields as the password reset email (`to`, `subject`, `message` / `htmlBody`),
+plus **`cc`** and `templateType: "database_backup"`. Several addresses are separated by `;`. In the flow's
+**Send an email (V2)** action, open *Show advanced options* and set **CC** = `triggerBody()?['cc']`. If the
+flow has a *Switch* on `templateType`, add a `database_backup` case, or let it fall through to the default
+"send" branch.
+
+Redeploy after adding `CRON_SECRET`. The cron (`30 * * * *`: every hour at minute 30 UTC, which is minute 00 IST) is defined in `apps/web/vercel.json`. After the
 deploy, check that it is listed under **Vercel → Project → Settings → Cron Jobs**.
 
 ### 3. Configure and test

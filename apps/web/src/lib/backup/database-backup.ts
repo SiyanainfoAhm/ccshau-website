@@ -4,16 +4,28 @@ import { createGzip } from "node:zlib";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { BACKUP_FOLDER, pruneOldBackups, uploadBackupBlob } from "@/lib/backup/azure-store";
+import {
+  BACKUP_EMAIL_LINK_DAYS,
+  BACKUP_FOLDER,
+  createBackupLink,
+  pruneOldBackups,
+  uploadBackupBlob,
+} from "@/lib/backup/azure-store";
+import { buildBackupEmail } from "@/lib/backup/backup-email";
 import { buildBackupScript, type BackupSchemaPayload } from "@/lib/backup/build-script";
 import { nextRunAfter } from "@/lib/backup/schedule";
 import { Functions, Tables } from "@/lib/database/names";
+import { sendDatabaseBackupEmail } from "@/lib/power-automate/send";
+import { getSiteUrl } from "@/lib/supabase/env";
 
 export interface DbBackupSettings {
   id: boolean;
   enabled: boolean;
   interval_days: number;
   run_hour_ist: number;
+  /** Recipients of the "backup ready" email (editable in Admin → Settings → Database backup). */
+  email_to: string[];
+  email_cc: string[];
   /** Added by migration 20261214130000; absent before it is applied (default 12). */
   keep_last?: number;
   next_run_at: string | null;
@@ -145,6 +157,67 @@ export function formatBytes(bytes: number | null | undefined): string {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
+/** File name without the random token (safe to show and to put in emails). */
+export function backupDisplayName(path: string): string {
+  return (path.split("/").pop() ?? path).replace(/-[0-9a-f]{32}(?=\.sql\.gz$)/, "");
+}
+
+export function emailListOf(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && v.trim() !== "") : [];
+}
+
+/**
+ * Emails To/CC a download link valid for BACKUP_EMAIL_LINK_DAYS. Never throws:
+ * the backup itself already succeeded, so the outcome is returned as a note for
+ * the run message.
+ */
+async function emailBackupLink(params: {
+  path: string;
+  settings: DbBackupSettings;
+  generatedAt: Date;
+  sizeBytes: number;
+  rawBytes: number;
+  tableCount: number;
+  rowCount: number;
+  trigger: "schedule" | "manual";
+}): Promise<string> {
+  const to = emailListOf(params.settings.email_to);
+  const cc = emailListOf(params.settings.email_cc);
+  if (to.length === 0) return "No email sent (no To address set).";
+  try {
+    const expiresAt = new Date(Date.now() + BACKUP_EMAIL_LINK_DAYS * 24 * 60 * 60 * 1000);
+    const downloadUrl = await createBackupLink(params.path, expiresAt, { checkExists: false });
+    const siteUrl = getSiteUrl();
+    const email = buildBackupEmail({
+      fileName: backupDisplayName(params.path),
+      downloadUrl,
+      expiresAt,
+      generatedAt: params.generatedAt,
+      sizeLabel: formatBytes(params.sizeBytes),
+      rawSizeLabel: formatBytes(params.rawBytes),
+      tableCount: params.tableCount,
+      rowCount: params.rowCount,
+      trigger: params.trigger,
+      adminPageUrl: siteUrl ? `${siteUrl.replace(/\/$/, "")}/admin/settings/database-backup` : null,
+    });
+    const result = await sendDatabaseBackupEmail({
+      to,
+      cc,
+      subject: email.subject,
+      htmlBody: email.htmlBody,
+      textBody: email.textBody,
+      downloadUrl,
+      expiresAt: expiresAt.toISOString(),
+    });
+    const recipients = `${to.length} To${cc.length ? ` + ${cc.length} CC` : ""}`;
+    return result.sent
+      ? `Email with a ${BACKUP_EMAIL_LINK_DAYS}-day link sent (${recipients}).`
+      : `Email NOT sent: ${result.message}.`;
+  } catch (error) {
+    return `Email NOT sent: ${error instanceof Error ? error.message : "unknown error"}.`;
+  }
+}
+
 export interface BackupRunResult {
   ok: boolean;
   runId: string | null;
@@ -229,12 +302,23 @@ export async function runDatabaseBackup(
     const uploadMs = Date.now() - uploadStartedMs;
     const pruned = await pruneOldBackups(keepLastOf(params.settings)).catch(() => [] as string[]);
 
-    const message =
+    let message =
       `Backup uploaded to Azure: ${summary.tableCount} tables, ` +
       `${summary.rowCount.toLocaleString("en-IN")} rows, ${formatBytes(content.byteLength)} ` +
       `(gzip of ${formatBytes(rawBytes)} SQL). Generated in ${Math.round(generatedMs / 1000)} s, ` +
       `uploaded in ${Math.round(uploadMs / 1000)} s` +
       (pruned.length ? `. Removed ${pruned.length} old backup(s).` : ".");
+    const emailNote = await emailBackupLink({
+      path,
+      settings: params.settings,
+      generatedAt: startedAt,
+      sizeBytes: content.byteLength,
+      rawBytes,
+      tableCount: summary.tableCount,
+      rowCount: summary.rowCount,
+      trigger: params.trigger,
+    });
+    message += ` ${emailNote}`;
     console.info(`[database-backup] ${message}`);
     const finishedAt = new Date().toISOString();
 

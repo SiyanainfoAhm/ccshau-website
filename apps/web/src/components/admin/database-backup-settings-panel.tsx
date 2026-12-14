@@ -113,8 +113,11 @@ export function DatabaseBackupSettingsPanel({ view }: { view: DatabaseBackupAdmi
   const setupProblems = [
     view.setupError,
     !view.storageConfigured &&
-      "Azure Storage is not configured (AZURE_STORAGE_ACCOUNT_NAME + AZURE_STORAGE_ACCOUNT_KEY) — backups cannot be stored.",
+      "Azure Storage is not configured (AZURE_STORAGE_CONNECTION_STRING) — backups cannot be stored.",
     !view.cronConfigured && "CRON_SECRET is not set — the scheduled (automatic) backup will not run.",
+    !view.emailConfigured &&
+      (view.settings?.email_to?.length ?? 0) > 0 &&
+      "POWER_AUTOMATE_EMAIL_URL is not set — backups will run, but the email will not be sent.",
     !view.keepLastEditable &&
       view.settings &&
       "Apply migration 20261214130000_db_backup_retention.sql to change how many backups are kept (using 12).",
@@ -187,7 +190,7 @@ export function DatabaseBackupSettingsPanel({ view }: { view: DatabaseBackupAdmi
         <h2 className="text-lg font-semibold text-slate-900">Backup files</h2>
         <p className="mt-1 text-sm text-slate-500">
           Full database script (schema + all data), gzipped. Each file has a random, unguessable
-          link; download links expire in 15 minutes. Do not share download links.
+          link. Do not share download links.
         </p>
         {view.backupsError && (
           <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{view.backupsError}</p>
@@ -231,11 +234,18 @@ export function DatabaseBackupSettingsPanel({ view }: { view: DatabaseBackupAdmi
 
       {settings && (
         <form
-          action={handleSave}
+          // onSubmit (not `action`): React resets a form after a form action, which put
+          // the old saved values back on screen (e.g. the time) before the refresh arrived.
+          // The key remounts the form with the newly saved values after router.refresh().
+          key={settings.updated_at}
+          onSubmit={(event) => {
+            event.preventDefault();
+            handleSave(new FormData(event.currentTarget));
+          }}
           className="max-w-3xl space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
         >
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Schedule</h2>
+            <h2 className="text-lg font-semibold text-slate-900">Schedule and email</h2>
             <p className="mt-1 text-sm text-slate-500">
               The server checks every hour and runs the backup when it is due.
             </p>
@@ -293,12 +303,44 @@ export function DatabaseBackupSettingsPanel({ view }: { view: DatabaseBackupAdmi
             </label>
           </div>
 
+          <div className="space-y-4 border-t border-slate-100 pt-5">
+            <div>
+              <h3 className="text-base font-semibold text-slate-900">Email after each backup</h3>
+              <p className="mt-1 text-sm text-slate-500">
+                After a successful backup, an email with a download link (valid for {view.emailLinkDays} days) is
+                sent to these addresses. Separate several addresses with commas. Leave To empty to send no email.
+              </p>
+            </div>
+            <label className="block text-sm">
+              <span className="font-medium text-slate-700">To</span>
+              <input
+                name="emailTo"
+                type="text"
+                defaultValue={(settings.email_to ?? []).join(", ")}
+                placeholder="name@example.com, other@example.com"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+              />
+              {fieldError("emailTo")}
+            </label>
+            <label className="block text-sm">
+              <span className="font-medium text-slate-700">CC</span>
+              <input
+                name="emailCc"
+                type="text"
+                defaultValue={(settings.email_cc ?? []).join(", ")}
+                placeholder="optional"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+              />
+              {fieldError("emailCc")}
+            </label>
+          </div>
+
           <button
             type="submit"
             disabled={isPending}
             className="rounded-lg bg-ccshau-chrome-900 px-4 py-2 text-sm font-semibold text-white hover:bg-ccshau-chrome-800 disabled:opacity-50"
           >
-            {isPending ? "Saving…" : "Save schedule"}
+            {isPending ? "Saving…" : "Save settings"}
           </button>
         </form>
       )}

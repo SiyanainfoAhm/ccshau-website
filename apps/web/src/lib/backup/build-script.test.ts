@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { databaseBackupSettingsSchema } from "@/lib/validations/database-backup";
+import { databaseBackupSettingsSchema, parseEmailList } from "@/lib/validations/database-backup";
 
 vi.mock("server-only", () => ({}));
 
 import { BACKUP_BLOB_PATTERN, backupsToPrune, sortBackupsNewestFirst } from "./azure-store";
 import { BACKUP_PAGE_SIZE, buildBackupScript, type BackupSource } from "./build-script";
-import { backupBlobPath, keepLastOf } from "./database-backup";
+import { buildBackupEmail } from "./backup-email";
+import { backupBlobPath, backupDisplayName, emailListOf, keepLastOf } from "./database-backup";
 
 function fakeSource(rowsByTable: Record<string, number>): BackupSource & { calls: string[] } {
   const calls: string[] = [];
@@ -108,6 +109,8 @@ describe("backup settings validation", () => {
       intervalDays: "0",
       runHourIst: "24",
       keepLast: "0",
+      emailTo: "",
+      emailCc: "",
     });
     expect(bad.success).toBe(false);
     const errors = bad.success ? {} : bad.error.flatten().fieldErrors;
@@ -118,7 +121,62 @@ describe("backup settings validation", () => {
       intervalDays: "7",
       runHourIst: "2",
       keepLast: "12",
+      emailTo: "Backup.Owner@example.com; second@example.com",
+      emailCc: "",
     });
     expect(good.success && good.data.keepLast).toBe(12);
+    expect(good.success && good.data.emailTo).toEqual(["backup.owner@example.com", "second@example.com"]);
+    expect(good.success && good.data.emailCc).toEqual([]);
+  });
+
+  it("parses To/CC lists and rejects bad addresses", () => {
+    expect(parseEmailList(" a@example.com,b@example.com ;\n a@example.com ")).toEqual([
+      "a@example.com",
+      "b@example.com",
+    ]);
+    const bad = databaseBackupSettingsSchema.safeParse({
+      enabled: true,
+      intervalDays: "7",
+      runHourIst: "2",
+      keepLast: "12",
+      emailTo: "ok@example.com, not-an-email",
+      emailCc: "",
+    });
+    expect(bad.success).toBe(false);
+    const errors = bad.success ? {} : bad.error.flatten().fieldErrors;
+    expect(Object.keys(errors)).toEqual(["emailTo"]);
+  });
+});
+
+describe("backup email", () => {
+  const input = {
+    fileName: "ccshau-db-backup-2026-12-15_0200-IST.sql.gz",
+    downloadUrl: "https://example.blob.core.windows.net/c/db-backups/x.sql.gz?sv=1&sig=abc",
+    expiresAt: new Date("2027-01-14T20:30:00Z"),
+    generatedAt: new Date("2026-12-14T20:30:00Z"),
+    sizeLabel: "43.4 MB",
+    rawSizeLabel: "206.8 MB",
+    tableCount: 49,
+    rowCount: 25120,
+    trigger: "schedule" as const,
+    adminPageUrl: "https://www.example.org/admin/settings/database-backup",
+  };
+
+  it("includes the link, its expiry and the backup details", () => {
+    const email = buildBackupEmail(input);
+    expect(email.subject).toBe("CCSHAU website database backup — 15 Dec 2026, 02:00 IST (43.4 MB)");
+    expect(email.textBody).toContain(input.downloadUrl);
+    expect(email.textBody).toContain("Link expires: 15 Jan 2027, 02:00 IST");
+    expect(email.textBody).toContain("49 tables, 25,120 rows");
+    // HTML-escaped link (the & in the SAS query string)
+    expect(email.htmlBody).toContain("x.sql.gz?sv=1&amp;sig=abc");
+    expect(email.htmlBody).toContain("Do not forward");
+  });
+
+  it("never shows the random token in the file name", () => {
+    expect(
+      backupDisplayName("db-backups/2026/12/ccshau-db-backup-2026-12-15_0200-IST-0123456789abcdef0123456789abcdef.sql.gz"),
+    ).toBe("ccshau-db-backup-2026-12-15_0200-IST.sql.gz");
+    expect(emailListOf(["a@example.com", "", 3, null])).toEqual(["a@example.com"]);
   });
 });

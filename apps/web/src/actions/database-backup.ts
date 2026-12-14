@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { writeAuditLog } from "@/lib/auth/audit";
 import { requireAdminWithRoles } from "@/lib/auth/session";
 import {
+  BACKUP_EMAIL_LINK_DAYS,
   createBackupDownloadUrl,
   getBackupContainerName,
   getBackupStorageAccountName,
@@ -23,6 +24,7 @@ import {
 } from "@/lib/backup/database-backup";
 import { scheduleNextRun } from "@/lib/backup/schedule";
 import { Tables } from "@/lib/database/names";
+import { getPowerAutomateConfig } from "@/lib/power-automate/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fail, ok, type ActionResult } from "@/lib/types/action-result";
 import { databaseBackupSettingsSchema } from "@/lib/validations/database-backup";
@@ -42,6 +44,8 @@ export interface DatabaseBackupAdminView {
   storageAccount: string | null;
   container: string;
   cronConfigured: boolean;
+  emailConfigured: boolean;
+  emailLinkDays: number;
   setupError: string | null;
 }
 
@@ -53,6 +57,8 @@ export async function getDatabaseBackupAdminView(): Promise<DatabaseBackupAdminV
     storageAccount: getBackupStorageAccountName(),
     container: getBackupContainerName(),
     cronConfigured: Boolean(process.env.CRON_SECRET),
+    emailConfigured: getPowerAutomateConfig().isConfigured,
+    emailLinkDays: BACKUP_EMAIL_LINK_DAYS,
   };
 
   let backups: StoredBackup[] = [];
@@ -121,6 +127,8 @@ export async function updateDatabaseBackupSettingsAction(formData: FormData): Pr
       intervalDays: formData.get("intervalDays"),
       runHourIst: formData.get("runHourIst"),
       keepLast: formData.get("keepLast") ?? 12,
+      emailTo: formData.get("emailTo") ?? "",
+      emailCc: formData.get("emailCc") ?? "",
     });
     if (!parsed.success) {
       return fail("Validation failed", parsed.error.flatten().fieldErrors);
@@ -146,6 +154,8 @@ export async function updateDatabaseBackupSettingsAction(formData: FormData): Pr
         enabled: input.enabled,
         interval_days: input.intervalDays,
         run_hour_ist: input.runHourIst,
+        email_to: input.emailTo,
+        email_cc: input.emailCc,
         // keep_last exists only once migration 20261214130000 is applied
         ...("keep_last" in current ? { keep_last: input.keepLast } : {}),
         next_run_at: nextRunAt.toISOString(),
@@ -165,6 +175,8 @@ export async function updateDatabaseBackupSettingsAction(formData: FormData): Pr
         interval_days: input.intervalDays,
         run_hour_ist: input.runHourIst,
         keep_last: input.keepLast,
+        email_to: input.emailTo,
+        email_cc: input.emailCc,
       },
     });
 
