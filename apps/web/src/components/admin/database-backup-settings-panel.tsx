@@ -368,7 +368,7 @@ export function DatabaseBackupSettingsPanel({ view }: { view: DatabaseBackupAdmi
                     <td className="py-2 pr-4">
                       <StatusBadge status={run.status} />
                     </td>
-                    <td className="py-2 text-slate-600">{run.message ?? "—"}</td>
+                    <td className="py-2 text-slate-600">{run.message ? withoutRowCount(run.message) : "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -378,4 +378,9 @@ export function DatabaseBackupSettingsPanel({ view }: { view: DatabaseBackupAdmi
       </section>
     </div>
   );
+}
+
+/** Older runs stored "…49 tables, 25,107 rows, 43.4 MB…"; the row count is no longer shown. */
+function withoutRowCount(message: string): string {
+  return message.replace(/(\d+ tables), [\d,]+ rows,/, "$1,");
 }

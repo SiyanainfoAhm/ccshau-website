@@ -303,8 +303,7 @@ export async function runDatabaseBackup(
     const pruned = await pruneOldBackups(keepLastOf(params.settings)).catch(() => [] as string[]);
 
     let message =
-      `Backup uploaded to Azure: ${summary.tableCount} tables, ` +
-      `${summary.rowCount.toLocaleString("en-IN")} rows, ${formatBytes(content.byteLength)} ` +
+      `Backup uploaded to Azure: ${summary.tableCount} tables, ${formatBytes(content.byteLength)} ` +
       `(gzip of ${formatBytes(rawBytes)} SQL). Generated in ${Math.round(generatedMs / 1000)} s, ` +
       `uploaded in ${Math.round(uploadMs / 1000)} s` +
       (pruned.length ? `. Removed ${pruned.length} old backup(s).` : ".");
