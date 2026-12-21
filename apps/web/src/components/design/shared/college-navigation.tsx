@@ -374,6 +374,60 @@ export function CollegeNavigation({
 
                 const { section } = link;
                 const isSectionActive = activeSectionSlug === section.slug;
+                const mobileSubsections = section.subsections
+                  .filter(isCollegeDepartmentMenuSubsection)
+                  .slice()
+                  .sort(compareBySortOrderThenTitle);
+
+                if (mobileSubsections.length > 0) {
+                  const isMobileSectionOpen = openSectionSlug === section.slug;
+                  return (
+                    <li key={`${section.pageId}-mobile`}>
+                      <button
+                        type="button"
+                        aria-expanded={isMobileSectionOpen}
+                        onClick={() => setOpenSectionSlug(isMobileSectionOpen ? null : section.slug)}
+                        className={`flex w-full items-center justify-between border-b border-white/5 px-4 py-2.5 text-left text-sm font-semibold text-white/90 transition hover:bg-white/10 hover:text-amber-200 ${isSectionActive ? "bg-white/10 text-amber-200" : ""} ${lang === "hi" ? "font-hindi" : ""}`}
+                      >
+                        <span>{t(section.titleEn, section.titleHi ?? section.titleEn)}</span>
+                        <ChevronDown
+                          className={`h-4 w-4 shrink-0 opacity-70 transition ${isMobileSectionOpen ? "rotate-180" : ""}`}
+                          aria-hidden
+                        />
+                      </button>
+                      {isMobileSectionOpen && (
+                        <ul className="border-b border-white/5 bg-black/10 py-1">
+                          {mobileSubsections.map((subsection) => {
+                            const isActive =
+                              isSectionActive && activeSubsectionSlug === subsection.slug;
+                            return (
+                              <li key={`${subsection.pageId}-mobile`}>
+                                <Link
+                                  href={getCollegeSubsectionPath(
+                                    college.collegeSlug,
+                                    section.slug,
+                                    subsection.slug,
+                                  )}
+                                  onClick={() => {
+                                    setOpenSectionSlug(null);
+                                    setMobileOpen(false);
+                                  }}
+                                  className={`block py-2 pl-8 pr-4 text-sm font-medium text-white/85 transition hover:bg-white/10 hover:text-amber-200 ${isActive ? "bg-white/10 text-amber-200" : ""} ${lang === "hi" ? "font-hindi" : ""}`}
+                                >
+                                  {formatMenuLabel(
+                                    t(subsection.titleEn, subsection.titleHi ?? subsection.titleEn),
+                                    lang,
+                                    "title",
+                                  )}
+                                </Link>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                }
 
                 return (
                   <li key={`${section.pageId}-mobile`}>
