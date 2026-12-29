@@ -176,6 +176,25 @@ export function SiteHeader({
             />
           </div>
         </form>
+        {/* The top bar hides these links on phones (utilityLinkClassName), so offer them here. */}
+        <div className="flex flex-wrap gap-x-5 gap-y-2 border-b border-white/10 px-4 py-3 text-sm font-semibold sm:hidden">
+          {pathname === SELECTED_LAYOUT.homePath && (
+            <Link
+              href={SELECTED_LAYOUT.routes.quickLinks}
+              onClick={() => setMobileOpen(false)}
+              className="text-amber-200 underline-offset-2 hover:text-white hover:underline"
+            >
+              {t("Quick Links", "त्वरित लिंक")}
+            </Link>
+          )}
+          <Link
+            href="/faculty-login"
+            onClick={() => setMobileOpen(false)}
+            className="text-amber-200 underline-offset-2 hover:text-white hover:underline"
+          >
+            {t("Faculty Login", "संकाय लॉगिन")}
+          </Link>
+        </div>
         <MainNavigation
           items={navItems}
           resolveHref={resolveHref}
