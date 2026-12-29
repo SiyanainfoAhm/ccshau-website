@@ -303,7 +303,8 @@ function parseUpdateForm(formData: FormData) {
   return updateUserSchema.safeParse({
     displayName: formData.get("displayName"),
     departmentId: formData.get("departmentId") || undefined,
-    isActive: formData.get("isActive") !== "off",
+    // An unticked checkbox is left out of the form data entirely; it is never "off".
+    isActive: formData.get("isActive") === "on",
   });
 }
 
@@ -408,7 +409,7 @@ export async function inviteUserAction(formData: FormData): Promise<ActionResult
 export async function updateUserAction(id: string, formData: FormData): Promise<ActionResult> {
   try {
     const session = await requireSuperAdmin();
-    if (session.userId === id && formData.get("isActive") === "off") {
+    if (session.userId === id && formData.get("isActive") !== "on") {
       return fail("You cannot deactivate your own account.");
     }
 
