@@ -201,22 +201,26 @@ export async function listStaffPagesForRegister(
     return departments;
   }
 
-  const firstCount = await admin
+  // Not a head/count request: on a HEAD request PostgREST sends no error body, so a
+  // missing is_deleted column (unmigrated database) can't be detected for the fallback.
+  const firstRows = await admin
     .from(Tables.facultyAssignments)
-    .select("id", { count: "exact", head: true })
+    .select("id")
     .eq("page_id", collegePageId)
     .eq("is_active", true)
-    .eq("is_deleted", false);
-  let count = firstCount.count;
-  if (missingDeletedColumn(firstCount.error)) {
+    .eq("is_deleted", false)
+    .limit(1);
+  let rootStaffRows = firstRows.data;
+  if (missingDeletedColumn(firstRows.error)) {
     const fallback = await admin
       .from(Tables.facultyAssignments)
-      .select("id", { count: "exact", head: true })
+      .select("id")
       .eq("page_id", collegePageId)
-      .eq("is_active", true);
-    count = fallback.count;
+      .eq("is_active", true)
+      .limit(1);
+    rootStaffRows = fallback.data;
   }
-  if (!count) return departments;
+  if (!rootStaffRows?.length) return departments;
 
   const { data: college } = await admin
     .from(Tables.pages)
