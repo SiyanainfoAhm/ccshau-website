@@ -17,22 +17,43 @@ export function UserProfileForm({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
 
-  function handleSubmit(formData: FormData) {
+  // onSubmit rather than <form action>: React resets a form after an action runs,
+  // which put the Active box back to its old value and made a save look like it failed.
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const isActive = formData.get("isActive") === "on";
     setError(null);
+    setSuccess(null);
     startTransition(async () => {
       const result = await updateUserAction(user.id, formData);
       if (!result.success) {
         setError(result.error);
         return;
       }
+      setSuccess(
+        isActive
+          ? "Profile saved. This user is active and can sign in to the CMS."
+          : "Profile saved. This user is now inactive and can no longer sign in to the CMS.",
+      );
       router.refresh();
     });
   }
 
   return (
-    <form action={handleSubmit} className="max-w-2xl space-y-5">
-      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+    <form onSubmit={handleSubmit} className="max-w-2xl space-y-5">
+      {error && (
+        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      {success && (
+        <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          {success}
+        </p>
+      )}
 
       <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
         <span className="font-medium text-slate-700">Email:</span> {user.email}
